@@ -23,3 +23,5 @@ Set `BLOG_API_URL` for server-side requests and `NEXT_PUBLIC_BLOG_API_URL` for b
 Set `BLOG_NOINDEX=true` on every preview/staging deployment. The CMS frontend includes login, article create/edit/delete, status publishing, categories, rich-text editing, SEO fields and media upload controls. A production release still requires CI passing, end-to-end tests, same-origin `/blog` routing integration, staging and deployment review.
 
 Latest frontend components are included in the build verification job.
+
+Frontend TypeScript path aliases target the `src` directory.
