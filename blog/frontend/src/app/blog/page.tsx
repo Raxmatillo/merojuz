@@ -17,7 +17,7 @@ export default async function BlogHome({searchParams}:{searchParams:Promise<{pag
   api<Category[]>("/blog/categories"),
   api<{id:number;name:string;slug:string}[]>("/blog/tags")
  ]);
- const items=result?result.items:demo;
+ const items=result?result.items:(process.env.BLOG_NOINDEX==="true"?demo:[]);
  const latestItems=latest||items.slice(0,6);
  const popularItems=popular||[...items].sort((a,b)=>(b.view_count||0)-(a.view_count||0)).slice(0,5);
  return <div className="container"><section className="hero"><div className="eyebrow">MEROJ • TA’LIM VA TEXNOLOGIYA</div><h1>Bilim sari yangi imkoniyatlar</h1><p>Ta’lim, texnologiya va kelajak haqida foydali maqolalar. O‘rganing, izlaning va rivojlaning.</p></section>
