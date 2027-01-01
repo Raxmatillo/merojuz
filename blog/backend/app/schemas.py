@@ -12,6 +12,13 @@ class CategoryPublic(BaseModel):
     description: str | None = None
 
 
+class TagPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    slug: str
+
+
 class ArticleListItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
