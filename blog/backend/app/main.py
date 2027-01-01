@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.auth import router as auth_router
+from app.admin import router as admin_router
 from app.config import get_settings
 from app.db import get_engine
 from app.public import router as public_router
@@ -28,6 +29,7 @@ app.add_middleware(
 )
 app.include_router(public_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
+app.include_router(admin_router, prefix=settings.api_v1_prefix)
 
 
 @app.get(f"{settings.api_v1_prefix}/health", tags=["health"])
