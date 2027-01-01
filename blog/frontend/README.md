@@ -27,3 +27,5 @@ Latest frontend components are included in the build verification job.
 Frontend TypeScript path aliases target the `src` directory.
 
 Build verification rerun after admin payload correction.
+
+The CMS now includes a browsable media library and article status controls.
