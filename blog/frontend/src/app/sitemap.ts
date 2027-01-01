@@ -1,0 +1,3 @@
+import type { MetadataRoute } from "next";
+import { api, siteUrl, type PageResult } from "@/lib/blog";
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{const base=siteUrl();if(process.env.BLOG_NOINDEX==="true")return [];const result=await api<PageResult>("/blog/articles?page=1&page_size=50",300);return [{url:`${base}/blog/`,lastModified:new Date(),changeFrequency:"daily",priority:0.8},...(result?.items||[]).map(a=>({url:`${base}/blog/${a.slug}/`,lastModified:a.published_at?new Date(a.published_at):new Date(),changeFrequency:"weekly" as const,priority:0.7}))];}
