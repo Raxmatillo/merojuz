@@ -1,19 +1,23 @@
 import re
 import unicodedata
+import uuid
+from pathlib import Path
 from datetime import datetime, timezone
 
 import nh3
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.auth import get_current_admin, require_csrf
+from app.config import get_settings
 from app.db import get_db
 from app.models import AdminUser, Article, ArticleMedia, ArticleTag, AuditLog, Category, MediaAsset, Tag
 from app.schemas import ArticleDetail, ArticleListItem, ArticleStatusUpdate, ArticleWrite, CategoryPublic, CategoryWrite
 
 router = APIRouter(prefix="/admin", tags=["admin CMS"])
+MEDIA_TYPES = {".jpg": ("image/jpeg", "image"), ".jpeg": ("image/jpeg", "image"), ".png": ("image/png", "image"), ".webp": ("image/webp", "image"), ".gif": ("image/gif", "image"), ".mp4": ("video/mp4", "video"), ".webm": ("video/webm", "video")}
 _ALLOWED_HTML_TAGS = {"p", "br", "h2", "h3", "h4", "ul", "ol", "li", "strong", "b", "em", "i", "u", "blockquote", "a", "hr", "pre", "code"}
 _ALLOWED_HTML_ATTRIBUTES = {"a": {"href", "title", "target", "rel"}}
 
@@ -161,3 +165,86 @@ def create_category(payload: CategoryWrite, request: Request, db: Session = Depe
         raise HTTPException(status_code=409, detail="Kategoriya nomi yoki slug band") from exc
     db.refresh(category)
     return category
+
+
+@router.get("/media")
+def list_media(db: Session = Depends(get_db), admin: AdminUser = Depends(get_current_admin)):
+    return db.scalars(select(MediaAsset).order_by(MediaAsset.created_at.desc()).limit(200)).all()
+
+
+@router.post("/media", status_code=status.HTTP_201_CREATED)
+async def upload_media(
+    request: Request,
+    file: UploadFile = File(...),
+    alt_text: str | None = Form(default=None, max_length=300),
+    db: Session = Depends(get_db),
+    admin: AdminUser = Depends(get_current_admin),
+):
+    require_csrf(request)
+    settings = get_settings()
+    suffix = Path(file.filename or "").suffix.lower()
+    media_spec = MEDIA_TYPES.get(suffix)
+    if media_spec is None:
+        raise HTTPException(status_code=415, detail="Faqat JPG, PNG, WebP, GIF, MP4 va WebM fayllari ruxsat etiladi")
+    expected_mime, media_kind = media_spec
+    if file.content_type != expected_mime:
+        raise HTTPException(status_code=415, detail="Fayl turi va MIME qiymati mos emas")
+    limit = settings.max_image_upload_bytes if media_kind == "image" else settings.max_video_upload_bytes
+    root = Path(settings.media_root).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{suffix}"
+    target = root / filename
+    total = 0
+    first = b""
+    try:
+        with target.open("wb") as output:
+            while chunk := await file.read(1024 * 1024):
+                if not first:
+                    first = chunk[:16]
+                total += len(chunk)
+                if total > limit:
+                    raise HTTPException(status_code=413, detail=f"Fayl hajmi limitdan oshdi ({limit // (1024 * 1024)} MB)")
+                output.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=400, detail="Bo‘sh fayl yuklab bo‘lmaydi")
+        if media_kind == "image":
+            from PIL import Image
+            with Image.open(target) as image:
+                image.verify()
+        elif suffix == ".mp4" and first[4:8] != b"ftyp":
+            raise HTTPException(status_code=415, detail="MP4 fayl sarlavhasi noto‘g‘ri")
+        elif suffix == ".webm" and not first.startswith(bytes.fromhex("1a45dfa3")):
+            raise HTTPException(status_code=415, detail="WebM fayl sarlavhasi noto‘g‘ri")
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+    base = settings.media_public_base_url.rstrip("/")
+    public_url = f"{base}/{filename}" if base else f"/media/{filename}"
+    asset = MediaAsset(
+        original_filename=Path(file.filename or "upload").name[:255],
+        storage_key=filename,
+        public_url=public_url,
+        mime_type=expected_mime,
+        size_bytes=total,
+        alt_text=alt_text,
+        uploaded_by_id=admin.id,
+    )
+    db.add(asset)
+    db.commit()
+    db.refresh(asset)
+    return {"id": asset.id, "public_url": asset.public_url, "mime_type": asset.mime_type, "size_bytes": asset.size_bytes, "alt_text": asset.alt_text}
+
+
+@router.delete("/media/{media_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_media(media_id: int, request: Request, db: Session = Depends(get_db), admin: AdminUser = Depends(get_current_admin)) -> Response:
+    require_csrf(request)
+    asset = db.get(MediaAsset, media_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Media topilmadi")
+    if asset.article_links:
+        raise HTTPException(status_code=409, detail="Maqolada ishlatilayotgan media faylni avval maqoladan olib tashlang")
+    target = Path(get_settings().media_root).resolve() / asset.storage_key
+    db.delete(asset)
+    db.commit()
+    target.unlink(missing_ok=True)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
