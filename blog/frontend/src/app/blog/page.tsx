@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { api, dateLabel, type Article, type PageResult } from "@/lib/blog";
+import { api, dateLabel, type Article, type Category, type PageResult } from "@/lib/blog";
 export const metadata: Metadata = { title: "Blog — ta’lim, texnologiya va yangiliklar", description: "Meroj Blog’da ta’lim, texnologiya va rivojlanish haqidagi so‘nggi maqolalarni o‘qing.", alternates: { canonical: "/blog/" } };
 const demo: Article[] = [
  {id:1,title:"Zamonaviy ta’limda sun’iy intellektning o‘rni",slug:"zamonaviy-talimda-suniy-intellekt",excerpt:"Sun’iy intellekt o‘qituvchi va o‘quvchilar uchun qanday imkoniyatlar yaratmoqda?",published_at:"2027-01-01T08:00:00Z",reading_time_minutes:6,view_count:2480,category:{id:1,name:"Ta’lim",slug:"talim"}},
