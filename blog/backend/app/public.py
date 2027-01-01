@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_db
 from app.models import Article, ArticleMedia, ArticleTag, Category, Tag
-from app.schemas import ArticleDetail, ArticleListItem, CategoryPublic, PaginatedArticles
+from app.schemas import ArticleDetail, ArticleListItem, CategoryPublic, PaginatedArticles, TagPublic
 
 router = APIRouter(prefix="/blog", tags=["public blog"])
 
@@ -94,6 +94,12 @@ def search_articles(q: str = Query(min_length=2, max_length=120), page: int = Qu
     statement = select(Article).options(joinedload(Article.category)).where(*filters).order_by(Article.published_at.desc()).offset((page-1)*page_size).limit(page_size)
     items = db.scalars(statement).unique().all()
     return PaginatedArticles(items=items, page=page, page_size=page_size, total=total, pages=ceil(total/page_size) if total else 0)
+
+
+@router.get("/tags", response_model=list[TagPublic])
+def list_tags(db: Session = Depends(get_db)):
+    statement = select(Tag).join(ArticleTag, ArticleTag.tag_id == Tag.id).join(Article, Article.id == ArticleTag.article_id).where(*_published_filter()).group_by(Tag.id).order_by(func.count(Article.id).desc(), Tag.name.asc())
+    return db.scalars(statement).all()
 
 
 @router.get("/tags/{slug}", response_model=PaginatedArticles)
