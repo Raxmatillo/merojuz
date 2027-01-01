@@ -139,5 +139,6 @@ def register_article_view(slug: str, request: Request, db: Session = Depends(get
     if not any(bot in user_agent for bot in ("bot", "crawler", "spider", "slurp")):
         db.execute(update(Article).where(Article.id == article.id).values(view_count=Article.view_count + 1))
         db.commit()
-    response.set_cookie(cookie_name, "1", max_age=21600, httponly=True, secure=True, samesite="lax", path="/")
-    return Response(status_code=204, headers={"Set-Cookie": response.headers.get("set-cookie", "")} if response.headers.get("set-cookie") else None)
+    result = Response(status_code=204)
+    result.set_cookie(cookie_name, "1", max_age=21600, httponly=True, secure=True, samesite="lax", path="/")
+    return result
