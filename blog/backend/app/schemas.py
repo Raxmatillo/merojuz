@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from urllib.parse import urlparse
 
 
 class CategoryPublic(BaseModel):
@@ -25,11 +26,28 @@ class ArticleListItem(BaseModel):
     category: CategoryPublic | None = None
 
 
+class MediaPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    public_url: str
+    mime_type: str
+    alt_text: str | None = None
+
+
+class ArticleMediaPublic(BaseModel):
+    position: int
+    caption: str | None = None
+    alt_text: str | None = None
+    media: MediaPublic
+
+
 class ArticleDetail(ArticleListItem):
     content: str
     seo_title: str | None = None
     seo_description: str | None = None
     canonical_url: str | None = None
+    youtube_url: str | None = None
+    gallery: list[ArticleMediaPublic] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
 
 
@@ -52,8 +70,20 @@ class ArticleWrite(BaseModel):
     seo_title: str | None = Field(default=None, max_length=180)
     seo_description: str | None = Field(default=None, max_length=320)
     canonical_url: str | None = Field(default=None, max_length=1000)
+    youtube_url: str | None = Field(default=None, max_length=500)
+    gallery_media_ids: list[int] = Field(default_factory=list, max_length=40)
     reading_time_minutes: int = Field(default=1, ge=1, le=180)
     tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("youtube_url")
+    @classmethod
+    def validate_youtube_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        parsed = urlparse(value.strip())
+        if parsed.scheme != "https" or parsed.hostname not in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}:
+            raise ValueError("Only HTTPS YouTube URLs are allowed")
+        return value.strip()
 
     @field_validator("tags")
     @classmethod
