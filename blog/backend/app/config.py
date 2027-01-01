@@ -9,12 +9,11 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     database_url: str | None = None
     cors_origins: str = "http://localhost:3000"
+    jwt_secret: str = "development-only-change-this-secret-before-deploy"
+    jwt_expire_minutes: int = 30
+    cookie_secure: bool = False
 
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 
 @lru_cache
