@@ -44,3 +44,5 @@ Bind the API to `127.0.0.1:8100` behind a dedicated Nginx server block. Use a de
 Run tests from this directory with `pytest -q`. No production deployment is performed by this branch.
 
 CI runs unit tests on this branch.
+
+Router registration is included in the automated test suite.
