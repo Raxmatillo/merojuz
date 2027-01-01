@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install
+      - run: npm audit
+        continue-on-error: true
       - run: npm run build
         env:
           BLOG_NOINDEX: "true"
