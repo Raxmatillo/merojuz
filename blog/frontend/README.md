@@ -22,3 +22,6 @@ Set `BLOG_API_URL` to the isolated Blog API base URL (server-side requests) and 
 Set `BLOG_NOINDEX=true` on every preview/staging deployment. Public article content is revalidated periodically; tune revalidation after launch.
 
 The UI is a first implementation, not yet the finished media-library/editor experience. Run the CI build before considering it deployable.
+
+
+CI build is required before preview deployment.
