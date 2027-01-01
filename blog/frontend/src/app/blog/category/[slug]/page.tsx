@@ -1,0 +1,7 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { api, dateLabel, type Article, type PageResult } from "@/lib/blog";
+type Props={params:Promise<{slug:string}>};
+export async function generateMetadata({params}:Props):Promise<Metadata>{const {slug}=await params;const result=await api<PageResult>(`/blog/articles?category=${encodeURIComponent(slug)}&page_size=1`);const name=result?.items[0]?.category?.name||slug;return {title:`${name} maqolalari`,description:`${name} mavzusidagi Meroj Blog maqolalari.`,alternates:{canonical:`/blog/category/${slug}/`}}}
+export default async function CategoryPage({params}:Props){const {slug}=await params;const result=await api<PageResult>(`/blog/articles?category=${encodeURIComponent(slug)}&page_size=50`);if(!result||!result.items.length)notFound();const name=result.items[0].category?.name||slug;return <div className="container" style={{paddingTop:42}}><Link href="/blog/" className="text-link">← Blog</Link><h1>{name}</h1><p className="muted">{name} mavzusidagi maqolalar</p><div className="article-grid">{result.items.map(a=><Link className="article-card" key={a.id} href={`/blog/${a.slug}/`}><div className="article-image">{a.cover_image_url?<img src={a.cover_image_url} alt={a.cover_image_alt||a.title}/>:<span>MEROJ BLOG</span>}</div><div className="article-body"><h3>{a.title}</h3><p>{a.excerpt}</p><div className="meta"><span>{dateLabel(a.published_at)}</span><span>◉ {a.view_count||0}</span></div></div></Link>)}</div></div>}
