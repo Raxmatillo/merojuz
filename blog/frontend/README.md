@@ -25,3 +25,5 @@ Set `BLOG_NOINDEX=true` on every preview/staging deployment. The CMS frontend in
 Latest frontend components are included in the build verification job.
 
 Frontend TypeScript path aliases target the `src` directory.
+
+Build verification rerun after admin payload correction.
