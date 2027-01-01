@@ -142,7 +142,7 @@ def change_article_status(article_id: int, payload: ArticleStatusUpdate, request
     if article is None:
         raise HTTPException(status_code=404, detail="Maqola topilmadi")
     if payload.status == "published":
-        if not article.title or not article.content.strip() or not article.excerpt:
+        if not article.title or not nh3.clean(article.content, tags=set()).strip() or not article.excerpt:
             raise HTTPException(status_code=422, detail="Nashr qilish uchun maqola to‘liq bo‘lishi kerak")
         article.published_at = article.published_at or datetime.now(timezone.utc)
     article.status = payload.status
@@ -226,6 +226,8 @@ async def upload_media(
         if media_kind == "image":
             from PIL import Image
             with Image.open(target) as image:
+                if image.width > 12000 or image.height > 12000 or image.width * image.height > 40000000:
+                    raise HTTPException(status_code=413, detail="Rasm o‘lchami juda katta")
                 image.verify()
         elif suffix == ".mp4" and first[4:8] != b"ftyp":
             raise HTTPException(status_code=415, detail="MP4 fayl sarlavhasi noto‘g‘ri")
