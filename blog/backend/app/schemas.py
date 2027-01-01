@@ -28,6 +28,7 @@ class ArticleListItem(BaseModel):
     cover_image_url: str | None = None
     cover_image_alt: str | None = None
     published_at: datetime | None = None
+    updated_at: datetime | None = None
     reading_time_minutes: int
     view_count: int = 0
     status: str = "published"
