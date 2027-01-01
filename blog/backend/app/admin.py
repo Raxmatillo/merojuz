@@ -108,7 +108,7 @@ def update_article(article_id: int, payload: ArticleWrite, request: Request, db:
         raise HTTPException(status_code=409, detail="Bu slug boshqa maqolada ishlatilgan")
     if payload.category_id is not None and db.get(Category, payload.category_id) is None:
         raise HTTPException(status_code=404, detail="Kategoriya topilmadi")
-    data = payload.model_dump(exclude={"tags"})
+    data = payload.model_dump(exclude={"tags", "gallery_media_ids"})
     data["content"] = nh3.clean(data["content"], tags=_ALLOWED_HTML_TAGS, attributes=_ALLOWED_HTML_ATTRIBUTES, url_schemes={"http", "https", "mailto"})
     for key, value in data.items():
         setattr(article, key, value)
