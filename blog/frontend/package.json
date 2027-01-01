@@ -10,7 +10,10 @@
   "dependencies": {
     "next": "^15.2.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "@tiptap/react": "^3.0.7",
+    "@tiptap/starter-kit": "^3.0.7",
+    "@tiptap/extension-link": "^3.0.7"
   },
   "devDependencies": {
     "@types/node": "^22.13.0",
