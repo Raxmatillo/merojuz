@@ -2,7 +2,6 @@ import hmac
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.security import HTTPBearer
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,7 +12,6 @@ from app.models import AdminUser
 from app.security import create_access_token, decode_access_token, new_csrf_token, verify_password
 
 router = APIRouter(prefix="/admin/auth", tags=["admin authentication"])
-_bearer = HTTPBearer(auto_error=False)
 ACCESS_COOKIE = "meroj_blog_session"
 CSRF_COOKIE = "meroj_blog_csrf"
 
@@ -31,15 +29,17 @@ class AdminProfile(BaseModel):
 
 @router.post("/login", response_model=AdminProfile)
 def login(payload: LoginInput, response: Response, db: Session = Depends(get_db)):
-    admin = db.scalar(select(AdminUser).where(AdminUser.email == str(payload.email).lower()))
+    email = str(payload.email).lower()
+    admin = db.scalar(select(AdminUser).where(AdminUser.email == email))
     if admin is None or not admin.is_active or not verify_password(payload.password, admin.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Email yoki parol noto‘g‘ri")
 
     admin.last_login_at = datetime.now(timezone.utc)
     db.commit()
     settings = get_settings()
-    response.set_cookie(ACCESS_COOKIE, create_access_token(admin.id), httponly=True, secure=settings.cookie_secure, samesite="lax", max_age=settings.jwt_expire_minutes * 60, path="/")
-    response.set_cookie(CSRF_COOKIE, new_csrf_token(), httponly=False, secure=settings.cookie_secure, samesite="lax", max_age=settings.jwt_expire_minutes * 60, path="/")
+    secure = settings.cookie_secure or settings.app_env == "production"
+    response.set_cookie(ACCESS_COOKIE, create_access_token(admin.id), httponly=True, secure=secure, samesite="lax", max_age=settings.jwt_expire_minutes * 60, path="/")
+    response.set_cookie(CSRF_COOKIE, new_csrf_token(), httponly=False, secure=secure, samesite="lax", max_age=settings.jwt_expire_minutes * 60, path="/")
     return AdminProfile(id=admin.id, email=admin.email, display_name=admin.display_name)
 
 
@@ -67,8 +67,7 @@ def me(admin: AdminUser = Depends(get_current_admin)):
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(response: Response, request: Request, admin: AdminUser = Depends(get_current_admin)):
+def logout(response: Response, request: Request, admin: AdminUser = Depends(get_current_admin)) -> None:
     require_csrf(request)
     response.delete_cookie(ACCESS_COOKIE, path="/")
     response.delete_cookie(CSRF_COOKIE, path="/")
-    return response
