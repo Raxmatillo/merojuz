@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";\nimport ViewTracker from "@/components/ViewTracker";
+import Link from "next/link";
+import ViewTracker from "@/components/ViewTracker";
 import { api, dateLabel, siteUrl, type Article } from "@/lib/blog";
 type Props={params:Promise<{slug:string}>};
 const examples:Record<string,Article>={ "zamonaviy-talimda-suniy-intellekt":{id:1,title:"Zamonaviy ta’limda sun’iy intellektning o‘rni",slug:"zamonaviy-talimda-suniy-intellekt",excerpt:"Sun’iy intellekt o‘qituvchi va o‘quvchilar uchun qanday imkoniyatlar yaratmoqda?",content:"<p>Sun’iy intellekt bugungi kunda ta’lim jarayonini o‘zgartirayotgan muhim texnologiyalardan biridir. U o‘qituvchiga darsni rejalashtirish, o‘quvchiga esa murakkab mavzularni tushunishda yordam beradi.</p><h2>Sun’iy intellektning imkoniyatlari</h2><p>Shaxsiylashtirilgan ta’lim, interaktiv mashqlar, tezkor tahlil va yangi o‘quv materiallari — bularning barchasi to‘g‘ri foydalanilganda ta’lim sifatini oshirishi mumkin.</p>",published_at:"2027-01-01T08:00:00Z",reading_time_minutes:6,view_count:2480,category:{id:1,name:"Ta’lim",slug:"talim"},tags:["ta’lim","sun’iy intellekt","texnologiya"]}};
