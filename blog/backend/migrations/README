@@ -1,0 +1,5 @@
+Alembic migrations for the isolated Meroj Blog database. Run from blog/backend with the Blog DATABASE_URL configured:
+
+    alembic upgrade head
+
+Never point DATABASE_URL at the OMR database.
