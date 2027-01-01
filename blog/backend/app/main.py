@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.auth import router as auth_router
@@ -11,6 +14,9 @@ from app.public import router as public_router
 settings = get_settings()
 if settings.app_env == "production" and settings.jwt_secret == "development-only-change-this-secret-before-deploy":
     raise RuntimeError("JWT_SECRET must be configured before production startup")
+
+media_dir = Path(settings.media_root).resolve()
+media_dir.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
     title=settings.app_name,
@@ -30,6 +36,7 @@ app.add_middleware(
 app.include_router(public_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(admin_router, prefix=settings.api_v1_prefix)
+app.mount("/media", StaticFiles(directory=str(media_dir)), name="blog-media")
 
 
 @app.get(f"{settings.api_v1_prefix}/health", tags=["health"])
