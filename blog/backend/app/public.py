@@ -128,7 +128,7 @@ def related_articles(slug: str, limit: int = Query(4, ge=1, le=12), db: Session 
 
 
 @router.post("/articles/{slug}/view", status_code=204)
-def register_article_view(slug: str, request: Request, response: Response, db: Session = Depends(get_db)):
+def register_article_view(slug: str, request: Request, db: Session = Depends(get_db)):
     article = db.scalar(select(Article).where(Article.slug == slug, *_published_filter()))
     if article is None:
         raise HTTPException(status_code=404, detail="Article not found")
