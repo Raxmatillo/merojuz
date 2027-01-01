@@ -64,6 +64,7 @@ class MediaAsset(TimestampMixin, Base):
     alt_text: Mapped[str | None] = mapped_column(String(300))
     uploaded_by_id: Mapped[int | None] = mapped_column(ForeignKey("blog_admin_users.id", ondelete="SET NULL"))
     __table_args__ = (CheckConstraint("size_bytes > 0", name="ck_blog_media_positive_size"),)
+    article_links: Mapped[list["ArticleMedia"]] = relationship(back_populates="media", cascade="all, delete-orphan")
 
 
 class Article(TimestampMixin, Base):
@@ -124,5 +125,3 @@ class ArticleMedia(Base):
     article: Mapped[Article] = relationship(back_populates="media_links")
     media: Mapped[MediaAsset] = relationship(back_populates="article_links")
 
-
-MediaAsset.article_links = relationship("ArticleMedia", back_populates="media", cascade="all, delete-orphan")
