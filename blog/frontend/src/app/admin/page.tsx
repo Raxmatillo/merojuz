@@ -1,5 +1,5 @@
 "use client";
-import { FormEvent, useState } from "react";
+import { useState } from "react";\nimport type { FormEvent } from "react";
 const API=(process.env.NEXT_PUBLIC_BLOG_API_URL||"").replace(/\/$/,"");
 function csrf(){return document.cookie.split("; ").find(v=>v.startsWith("meroj_blog_csrf="))?.split("=")[1]||"";}
 export default function AdminPage(){
