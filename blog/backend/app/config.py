@@ -7,8 +7,14 @@ class Settings(BaseSettings):
     app_name: str = "Meroj Blog API"
     app_env: str = "development"
     api_v1_prefix: str = "/api/v1"
+    database_url: str | None = None
+    cors_origins: str = "http://localhost:3000"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
 
 @lru_cache
