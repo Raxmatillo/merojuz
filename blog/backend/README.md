@@ -1,6 +1,6 @@
 # Meroj Blog API
 
-Independent FastAPI service for the Meroj Blog CMS. It is intentionally isolated from the existing OMR services and database.
+Independent FastAPI service for the Meroj Blog CMS. It is isolated from OMR and Mandat databases and services.
 
 ## Local development
 
@@ -12,52 +12,33 @@ cp .env.example .env
 uvicorn app.main:app --reload --port 8100
 ```
 
-## Database
+Set `DATABASE_URL` to a dedicated `meroj_blog` PostgreSQL database. Never use the OMR database URL. Apply migrations with `alembic upgrade head`, then create the first admin interactively using `python -m scripts.create_admin`.
 
-Set `DATABASE_URL` to the dedicated `meroj_blog` PostgreSQL database. Never use the OMR database URL. Apply schema migrations from this directory:
+## Public API
 
-```bash
-alembic upgrade head
-```
+- `GET /api/v1/health`, `GET /api/v1/ready`
+- `GET /api/v1/blog/articles` — published list, pagination and category filter
+- `GET /api/v1/blog/articles/{slug}` — article, tags, YouTube URL and gallery
+- `GET /api/v1/blog/articles/{slug}/related`
+- `GET /api/v1/blog/latest`, `GET /api/v1/blog/popular`
+- `GET /api/v1/blog/search?q=...`
+- `GET /api/v1/blog/categories`, `GET /api/v1/blog/tags`, `GET /api/v1/blog/tags/{slug}`
+- `POST /api/v1/blog/articles/{slug}/view` — cookie-deduplicated aggregate counter
 
-Create the first administrator interactively after the migration:
+## Admin API
 
-```bash
-python -m scripts.create_admin
-```
+Admin routes require an active administrator session. State-changing routes require the `X-CSRF-Token` header matching the CSRF cookie.
 
-The password is entered without echo and is hashed with Argon2. Do not add administrator credentials to source control.
+- `POST /api/v1/admin/auth/login`, `GET /api/v1/admin/auth/me`, `POST /api/v1/admin/auth/logout`
+- `GET /api/v1/admin/stats`, `GET /api/v1/admin/articles`, `GET /api/v1/admin/articles/{id}`
+- `POST /api/v1/admin/articles`, `PUT /api/v1/admin/articles/{id}`, `PATCH /api/v1/admin/articles/{id}/status`, `DELETE /api/v1/admin/articles/{id}`
+- `GET /api/v1/admin/categories`, `POST /api/v1/admin/categories`
+- `GET /api/v1/admin/media`, `POST /api/v1/admin/media`, `DELETE /api/v1/admin/media/{id}`
 
-## API
+Article HTML is sanitized on write. Uploads are restricted to verified JPG, PNG, WebP, GIF, MP4 and WebM with configurable limits; filenames are random and media is stored outside the repository.
 
-Public endpoints:
+## Production boundary
 
-- `GET /api/v1/health` — process liveness.
-- `GET /api/v1/ready` — database readiness.
-- `GET /api/v1/blog/articles` — published article list, with pagination and optional `category` slug.
-- `GET /api/v1/blog/articles/{slug}` — published article detail.
-- `GET /api/v1/blog/categories` — categories containing published articles.
+Bind the API to `127.0.0.1:8100` behind a dedicated Nginx server block. Use a dedicated Linux account, PostgreSQL database/role, media directory and environment file. Configure a strong JWT secret, HTTPS cookies, explicit CORS origins, Nginx request-size limits and login rate limiting. Do not reuse OMR secrets, tables, or services.
 
-Admin endpoints use an HttpOnly session cookie. State-changing endpoints require the `X-CSRF-Token` header matching the `meroj_blog_csrf` cookie.
-
-- `POST /api/v1/admin/auth/login`
-- `GET /api/v1/admin/auth/me`
-- `POST /api/v1/admin/auth/logout`
-- `GET /api/v1/admin/articles`
-- `POST /api/v1/admin/articles`
-- `PUT /api/v1/admin/articles/{id}`
-- `PATCH /api/v1/admin/articles/{id}/status`
-- `DELETE /api/v1/admin/articles/{id}`
-- `GET /api/v1/admin/categories`
-- `POST /api/v1/admin/categories`
-
-Article HTML is sanitized on write using an explicit allowlist. Admin endpoints are not public and require an active administrator session.
-
-## Deployment boundary
-
-- Bind the service to `127.0.0.1:8100` behind Nginx.
-- Use a dedicated Linux account and dedicated PostgreSQL role/database.
-- Never reuse OMR credentials, tables, or environment files.
-- Production must use a strong random `JWT_SECRET`, `APP_ENV=production`, `COOKIE_SECURE=true`, and HTTPS.
-- Configure rate limiting at the reverse proxy before enabling public admin login.
-- Production secrets must be supplied through the server environment, never committed.
+Run tests from this directory with `pytest -q`. No production deployment is performed by this branch.
