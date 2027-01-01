@@ -1,0 +1,2 @@
+import type { MetadataRoute } from "next";
+export default function robots():MetadataRoute.Robots { const noindex=process.env.BLOG_NOINDEX==="true";return {rules:{userAgent:"*",allow:noindex?[]:["/blog/"],disallow:["/admin/"]},sitemap:"https://www.meroj.uz/sitemap.xml"}; }
