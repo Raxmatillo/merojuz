@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     jwt_secret: str = "development-only-change-this-secret-before-deploy"
     jwt_expire_minutes: int = 30
     cookie_secure: bool = False
+    media_root: str = "./var/media"
+    media_public_base_url: str = ""
+    max_image_upload_bytes: int = 12 * 1024 * 1024
+    max_video_upload_bytes: int = 100 * 1024 * 1024
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
