@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import nh3
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -62,6 +62,22 @@ def _sync_tags(db: Session, article: Article, names: list[str]) -> None:
 @router.get("/articles", response_model=list[ArticleListItem])
 def admin_articles(db: Session = Depends(get_db), admin: AdminUser = Depends(get_current_admin)):
     return db.scalars(select(Article).options(joinedload(Article.category)).order_by(Article.updated_at.desc())).unique().all()
+
+
+
+@router.get("/stats")
+def admin_stats(db: Session = Depends(get_db), admin: AdminUser = Depends(get_current_admin)):
+    total = db.scalar(select(func.count(Article.id))) or 0
+    published = db.scalar(select(func.count(Article.id)).where(Article.status == "published")) or 0
+    drafts = db.scalar(select(func.count(Article.id)).where(Article.status == "draft")) or 0
+    views = db.scalar(select(func.coalesce(func.sum(Article.view_count), 0))) or 0
+    popular = db.scalars(select(Article).options(joinedload(Article.category)).where(Article.status == "published").order_by(Article.view_count.desc()).limit(5)).unique().all()
+    return {"articles_total": total, "published_total": published, "drafts_total": drafts, "views_total": views, "popular": [ArticleListItem.model_validate(item).model_dump(mode="json") for item in popular]}
+
+
+@router.get("/articles/{article_id}", response_model=ArticleDetail)
+def admin_get_article(article_id: int, db: Session = Depends(get_db), admin: AdminUser = Depends(get_current_admin)):
+    return _load_article(db, article_id)
 
 
 @router.post("/articles", response_model=ArticleDetail, status_code=status.HTTP_201_CREATED)
