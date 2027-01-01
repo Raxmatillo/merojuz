@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_db
-from app.models import Article, ArticleTag, Category, Tag
+from app.models import Article, ArticleMedia, ArticleTag, Category, Tag
 from app.schemas import ArticleDetail, ArticleListItem, CategoryPublic, PaginatedArticles
 
 router = APIRouter(prefix="/blog", tags=["public blog"])
@@ -50,7 +50,7 @@ def list_articles(
 def get_article(slug: str, db: Session = Depends(get_db)):
     statement = (
         select(Article)
-        .options(joinedload(Article.category), selectinload(Article.tag_links).joinedload(ArticleTag.tag))
+        .options(joinedload(Article.category), selectinload(Article.tag_links).joinedload(ArticleTag.tag), selectinload(Article.media_links).joinedload(ArticleMedia.media))
         .where(Article.slug == slug, *_published_filter())
     )
     article = db.scalars(statement).unique().first()
@@ -58,6 +58,7 @@ def get_article(slug: str, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Article not found")
     result = ArticleDetail.model_validate(article)
     result.tags = [link.tag.name for link in article.tag_links]
+    result.gallery = [{"position": link.position, "caption": link.caption, "alt_text": link.alt_text, "media": link.media} for link in article.media_links]
     return result
 
 
