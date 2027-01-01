@@ -2,7 +2,7 @@ export type Category = { id: number; name: string; slug: string; description?: s
 export type Article = {
   id: number; title: string; slug: string; excerpt: string; content?: string;
   cover_image_url?: string | null; cover_image_alt?: string | null;
-  published_at?: string | null; reading_time_minutes: number; view_count?: number;
+  published_at?: string | null; updated_at?: string | null; reading_time_minutes: number; view_count?: number;
   seo_title?: string | null; seo_description?: string | null; canonical_url?: string | null;
   category?: Category | null; tags?: string[]; youtube_url?: string | null; gallery?: {position:number;caption?:string|null;alt_text?:string|null;media:{id:number;public_url:string;mime_type:string;alt_text?:string|null}}[];
 };
