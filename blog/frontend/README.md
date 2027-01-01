@@ -35,3 +35,5 @@ Authenticated admin preview routes are available for unpublished drafts.
 Dependency audit is part of the frontend CI pipeline.
 
 A patched PostCSS override addresses the transitive security advisory.
+
+Removed the unused scaffold App Router so the complete `src/app` route tree is active.
