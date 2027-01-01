@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
 from math import ceil
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_db
@@ -71,3 +71,73 @@ def list_categories(db: Session = Depends(get_db)):
         .order_by(Category.name.asc())
     )
     return db.scalars(statement).all()
+
+
+@router.get("/latest", response_model=list[ArticleListItem])
+def latest_articles(limit: int = Query(6, ge=1, le=20), db: Session = Depends(get_db)):
+    statement = select(Article).options(joinedload(Article.category)).where(*_published_filter()).order_by(Article.published_at.desc()).limit(limit)
+    return db.scalars(statement).unique().all()
+
+
+@router.get("/popular", response_model=list[ArticleListItem])
+def popular_articles(limit: int = Query(6, ge=1, le=20), db: Session = Depends(get_db)):
+    statement = select(Article).options(joinedload(Article.category)).where(*_published_filter()).order_by(Article.view_count.desc(), Article.published_at.desc()).limit(limit)
+    return db.scalars(statement).unique().all()
+
+
+@router.get("/search", response_model=PaginatedArticles)
+def search_articles(q: str = Query(min_length=2, max_length=120), page: int = Query(1, ge=1), page_size: int = Query(12, ge=1, le=50), db: Session = Depends(get_db)):
+    term = f"%{q.strip()}%"
+    filters = (*_published_filter(), (Article.title.ilike(term) | Article.excerpt.ilike(term) | Article.content.ilike(term)))
+    total = db.scalar(select(func.count(Article.id)).where(*filters)) or 0
+    statement = select(Article).options(joinedload(Article.category)).where(*filters).order_by(Article.published_at.desc()).offset((page-1)*page_size).limit(page_size)
+    items = db.scalars(statement).unique().all()
+    return PaginatedArticles(items=items, page=page, page_size=page_size, total=total, pages=ceil(total/page_size) if total else 0)
+
+
+@router.get("/tags/{slug}", response_model=PaginatedArticles)
+def articles_by_tag(slug: str, page: int = Query(1, ge=1), page_size: int = Query(12, ge=1, le=50), db: Session = Depends(get_db)):
+    tag = db.scalar(select(Tag).where(Tag.slug == slug))
+    if tag is None:
+        raise HTTPException(status_code=404, detail="Tag not found")
+    filters = (*_published_filter(), Article.tag_links.any(ArticleTag.tag_id == tag.id))
+    total = db.scalar(select(func.count(Article.id)).where(*filters)) or 0
+    statement = select(Article).options(joinedload(Article.category)).where(*filters).order_by(Article.published_at.desc()).offset((page-1)*page_size).limit(page_size)
+    items = db.scalars(statement).unique().all()
+    return PaginatedArticles(items=items, page=page, page_size=page_size, total=total, pages=ceil(total/page_size) if total else 0)
+
+
+@router.get("/articles/{slug}/related", response_model=list[ArticleListItem])
+def related_articles(slug: str, limit: int = Query(4, ge=1, le=12), db: Session = Depends(get_db)):
+    article = db.scalar(select(Article).where(Article.slug == slug, *_published_filter()))
+    if article is None:
+        raise HTTPException(status_code=404, detail="Article not found")
+    shared_tags = select(ArticleTag.article_id).where(ArticleTag.tag_id.in_(select(ArticleTag.tag_id).where(ArticleTag.article_id == article.id)))
+    statement = (
+        select(Article)
+        .options(joinedload(Article.category))
+        .where(Article.id != article.id, *_published_filter())
+        .order_by(
+            (Article.category_id == article.category_id).desc() if article.category_id else Article.published_at.desc(),
+            Article.id.in_(shared_tags).desc(),
+            Article.published_at.desc(),
+        )
+        .limit(limit)
+    )
+    return db.scalars(statement).unique().all()
+
+
+@router.post("/articles/{slug}/view", status_code=204)
+def register_article_view(slug: str, request: Request, response: Response, db: Session = Depends(get_db)):
+    article = db.scalar(select(Article).where(Article.slug == slug, *_published_filter()))
+    if article is None:
+        raise HTTPException(status_code=404, detail="Article not found")
+    cookie_name = f"meroj_blog_view_{article.id}"
+    if request.cookies.get(cookie_name):
+        return Response(status_code=204)
+    user_agent = (request.headers.get("user-agent") or "").lower()
+    if not any(bot in user_agent for bot in ("bot", "crawler", "spider", "slurp")):
+        db.execute(update(Article).where(Article.id == article.id).values(view_count=Article.view_count + 1))
+        db.commit()
+    response.set_cookie(cookie_name, "1", max_age=21600, httponly=True, secure=True, samesite="lax", path="/")
+    return Response(status_code=204, headers={"Set-Cookie": response.headers.get("set-cookie", "")} if response.headers.get("set-cookie") else None)
