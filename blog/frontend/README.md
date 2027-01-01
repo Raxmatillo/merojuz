@@ -39,3 +39,20 @@ A patched PostCSS override addresses the transitive security advisory.
 Removed the unused scaffold App Router so the complete `src/app` route tree is active.
 
 Dependency audit must pass (no vulnerabilities) before frontend CI is green.
+
+## Administrator login
+
+The CMS route is `/admin/` (it is intentionally not linked from public navigation).
+The browser-side `NEXT_PUBLIC_BLOG_API_URL` must include the API prefix, for example
+`https://blog-api.meroj.uz/api/v1`. The backend must be deployed and its database
+migrations applied before login can work.
+
+Create the first administrator on the Blog API host from `blog/backend` after
+configuring its private `.env` file:
+
+```bash
+python -m scripts.create_admin
+```
+
+The command securely prompts for the email, display name, and a password of at least
+12 characters; it does not print or store a default password in the repository.
