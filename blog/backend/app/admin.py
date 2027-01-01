@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.auth import get_current_admin, require_csrf
 from app.db import get_db
-from app.models import AdminUser, Article, ArticleTag, AuditLog, Category, Tag
+from app.models import AdminUser, Article, ArticleMedia, ArticleTag, AuditLog, Category, MediaAsset, Tag
 from app.schemas import ArticleDetail, ArticleListItem, ArticleStatusUpdate, ArticleWrite, CategoryPublic, CategoryWrite
 
 router = APIRouter(prefix="/admin", tags=["admin CMS"])
@@ -25,6 +25,20 @@ def _slugify(value: str) -> str:
 
 def _audit(db: Session, admin: AdminUser, action: str, entity_type: str, entity_id: int | None, request: Request) -> None:
     db.add(AuditLog(actor_admin_id=admin.id, action=action, entity_type=entity_type, entity_id=str(entity_id) if entity_id else None, ip_address=request.client.host if request.client else None))
+
+
+def _sync_gallery(db: Session, article: Article, media_ids: list[int]) -> None:
+    unique_ids = list(dict.fromkeys(media_ids))
+    if unique_ids:
+        assets = db.scalars(select(MediaAsset).where(MediaAsset.id.in_(unique_ids))).all()
+        if len(assets) != len(unique_ids):
+            raise HTTPException(status_code=404, detail="Galereya uchun media fayl topilmadi")
+        by_id = {asset.id: asset for asset in assets}
+    else:
+        by_id = {}
+    article.media_links.clear()
+    for position, media_id in enumerate(unique_ids):
+        article.media_links.append(ArticleMedia(media=by_id[media_id], position=position))
 
 
 def _sync_tags(db: Session, article: Article, names: list[str]) -> None:
@@ -53,12 +67,13 @@ def create_article(payload: ArticleWrite, request: Request, db: Session = Depend
         raise HTTPException(status_code=409, detail="Bu slug allaqachon mavjud")
     if payload.category_id is not None and db.get(Category, payload.category_id) is None:
         raise HTTPException(status_code=404, detail="Kategoriya topilmadi")
-    data = payload.model_dump(exclude={"tags"})
+    data = payload.model_dump(exclude={"tags", "gallery_media_ids"})
     data["content"] = nh3.clean(data["content"], tags=_ALLOWED_HTML_TAGS, attributes=_ALLOWED_HTML_ATTRIBUTES, url_schemes={"http", "https", "mailto"})
     article = Article(**data, author_id=admin.id)
     db.add(article)
     db.flush()
     _sync_tags(db, article, payload.tags)
+    _sync_gallery(db, article, payload.gallery_media_ids)
     _audit(db, admin, "article.create", "article", article.id, request)
     try:
         db.commit()
@@ -69,11 +84,12 @@ def create_article(payload: ArticleWrite, request: Request, db: Session = Depend
 
 
 def _load_article(db: Session, article_id: int) -> ArticleDetail:
-    article = db.scalars(select(Article).options(joinedload(Article.category), selectinload(Article.tag_links).joinedload(ArticleTag.tag)).where(Article.id == article_id)).unique().first()
+    article = db.scalars(select(Article).options(joinedload(Article.category), selectinload(Article.tag_links).joinedload(ArticleTag.tag), selectinload(Article.media_links).joinedload(ArticleMedia.media)).where(Article.id == article_id)).unique().first()
     if article is None:
         raise HTTPException(status_code=404, detail="Maqola topilmadi")
     result = ArticleDetail.model_validate(article)
     result.tags = [link.tag.name for link in article.tag_links]
+    result.gallery = [{"position": link.position, "caption": link.caption, "alt_text": link.alt_text, "media": link.media} for link in article.media_links]
     return result
 
 
@@ -93,6 +109,7 @@ def update_article(article_id: int, payload: ArticleWrite, request: Request, db:
     for key, value in data.items():
         setattr(article, key, value)
     _sync_tags(db, article, payload.tags)
+    _sync_gallery(db, article, payload.gallery_media_ids)
     _audit(db, admin, "article.update", "article", article.id, request)
     db.commit()
     return _load_article(db, article.id)
