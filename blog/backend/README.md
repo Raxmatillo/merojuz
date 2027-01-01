@@ -42,3 +42,5 @@ Article HTML is sanitized on write. Uploads are restricted to verified JPG, PNG,
 Bind the API to `127.0.0.1:8100` behind a dedicated Nginx server block. Use a dedicated Linux account, PostgreSQL database/role, media directory and environment file. Configure a strong JWT secret, HTTPS cookies, explicit CORS origins, Nginx request-size limits and login rate limiting. Do not reuse OMR secrets, tables, or services.
 
 Run tests from this directory with `pytest -q`. No production deployment is performed by this branch.
+
+CI runs unit tests on this branch.
