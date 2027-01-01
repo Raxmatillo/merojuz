@@ -1,8 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  basePath: "/blog",
   poweredByHeader: false,
   reactStrictMode: true,
+  async redirects() {
+    return [{ source: "/blog", destination: "/blog/", permanent: true }];
+  }
 };
 
 export default nextConfig;
