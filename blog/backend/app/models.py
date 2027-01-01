@@ -85,6 +85,7 @@ class Article(TimestampMixin, Base):
     seo_title: Mapped[str | None] = mapped_column(String(180))
     seo_description: Mapped[str | None] = mapped_column(String(320))
     canonical_url: Mapped[str | None] = mapped_column(String(1000))
+    youtube_url: Mapped[str | None] = mapped_column(String(500))
     reading_time_minutes: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     view_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
@@ -94,6 +95,7 @@ class Article(TimestampMixin, Base):
     author: Mapped[AdminUser | None] = relationship(back_populates="articles")
     category: Mapped[Category | None] = relationship(back_populates="articles")
     tag_links: Mapped[list[ArticleTag]] = relationship(back_populates="article", cascade="all, delete-orphan")
+    media_links: Mapped[list["ArticleMedia"]] = relationship(back_populates="article", cascade="all, delete-orphan", order_by="ArticleMedia.position")
 
 
 class AuditLog(Base):
@@ -107,3 +109,20 @@ class AuditLog(Base):
     ip_address: Mapped[str | None] = mapped_column(String(45))
     details: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+class ArticleMedia(Base):
+    __tablename__ = "blog_article_media"
+    __table_args__ = (UniqueConstraint("article_id", "media_id", name="uq_blog_article_media"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int] = mapped_column(ForeignKey("blog_articles.id", ondelete="CASCADE"), nullable=False, index=True)
+    media_id: Mapped[int] = mapped_column(ForeignKey("blog_media_assets.id", ondelete="CASCADE"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    caption: Mapped[str | None] = mapped_column(String(300))
+    alt_text: Mapped[str | None] = mapped_column(String(300))
+    article: Mapped[Article] = relationship(back_populates="media_links")
+    media: Mapped[MediaAsset] = relationship(back_populates="article_links")
+
+
+MediaAsset.article_links = relationship("ArticleMedia", back_populates="media", cascade="all, delete-orphan")
