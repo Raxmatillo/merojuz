@@ -33,3 +33,5 @@ The CMS now includes a browsable media library and article status controls.
 Authenticated admin preview routes are available for unpublished drafts.
 
 Dependency audit is part of the frontend CI pipeline.
+
+A patched PostCSS override addresses the transitive security advisory.
