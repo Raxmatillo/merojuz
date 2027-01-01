@@ -6,6 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.db import get_db
+from app.config import get_settings
 from app.models import Article, ArticleMedia, ArticleTag, Category, Tag
 from app.schemas import ArticleDetail, ArticleListItem, CategoryPublic, PaginatedArticles, TagPublic
 
@@ -147,5 +148,6 @@ def register_article_view(slug: str, request: Request, db: Session = Depends(get
         db.execute(update(Article).where(Article.id == article.id).values(view_count=Article.view_count + 1))
         db.commit()
     result = Response(status_code=204)
-    result.set_cookie(cookie_name, "1", max_age=21600, httponly=True, secure=True, samesite="lax", path="/")
+    settings = get_settings()
+    result.set_cookie(cookie_name, "1", max_age=21600, httponly=True, secure=settings.cookie_secure or settings.app_env == "production", samesite="lax", path="/")
     return result
